@@ -40,6 +40,8 @@ button,a{font:inherit;color:inherit}
 .plate.has-desc .plate__body{display:block;max-height:40vh;overflow:auto;margin-top:10px;font-size:.9375rem;line-height:1.5}
 .plate__body p{margin:0 0 .6em}
 
+.home{position:fixed;right:16px;top:16px;z-index:3;padding:12px 18px;font-size:.9375rem;line-height:1;text-decoration:none;white-space:nowrap}
+.home:hover{border-color:var(--color-accent);color:var(--color-accent)}
 .ctrl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
 .ctrl button{min-width:52px;height:52px;display:grid;place-items:center;cursor:pointer;font-size:1.4rem;line-height:1}
 .ctrl #hallBtn{padding:0 22px;font-size:.9375rem;white-space:nowrap}
@@ -59,6 +61,8 @@ button,a{font:inherit;color:inherit}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 @media (max-width:640px){
+  .plate{top:64px}
+  .home__long{display:none}
   .plate{padding:14px 18px}
   .plate__body{display:block;max-height:30vh;overflow:auto;margin-top:10px;font-size:.875rem;line-height:1.5}
   .hint{font-size:.75rem}
@@ -77,6 +81,8 @@ button,a{font:inherit;color:inherit}
 <canvas id="stage" tabindex="0" aria-label="Trójwymiarowa sala galerii z obrazami na ścianach i stawem z lotosami"></canvas>
 
 <p class="hint glass" id="hint">Kliknij pracę · strzałki ← → · przeciągnij, by się rozejrzeć</p>
+
+<a class="home glass" href="../">← Strona<span class="home__long"> główna</span></a>
 
 <section class="plate glass" id="plate" aria-live="polite">
   <div class="plate__num" id="pNum"></div>
@@ -100,7 +106,7 @@ button,a{font:inherit;color:inherit}
       <circle r="8" stroke="oklch(82% 0.11 172)"/>
     </svg>
     <p id="veilMsg">Zapalam światła w sali…</p>
-    <noscript><p>Galeria 3D wymaga JavaScriptu. <a href="../klasyczna/">Przejdź do zwykłej wersji strony</a>.</p></noscript>
+    <noscript><p>Galeria 3D wymaga JavaScriptu. <a href="../">Przejdź do zwykłej wersji strony</a>.</p></noscript>
   </div>
 </div>
 
@@ -112,7 +118,7 @@ window.fail3d = (why, soft) => {
   if (window.room3dReady || window.room3dFailed) return;
   if (!soft) window.room3dFailed = true;
   const msg = document.getElementById('veilMsg'), veil = document.getElementById('veil');
-  msg.innerHTML = why + ' <a href="../klasyczna/">Przejdź do zwykłej wersji strony</a>.';
+  msg.innerHTML = why + ' <a href="../">Przejdź do zwykłej wersji strony</a>.';
   veil.classList.add('is-failed'); veil.classList.remove('is-out');
 };
 // file:// taints the photos, so WebGL can't upload them — the paintings would stay black

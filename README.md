@@ -2,21 +2,21 @@
 
 Strona Jagi: murale, malowanie ścian, obrazy i ilustracje na zamówienie. Statyczny HTML/CSS/JS, bez kroku budowania, hostowany na GitHub Pages.
 
-## Wersje
+Na żywo: <https://ja-wojtek.github.io/jagaart/>
 
 | Ścieżka | Co to jest |
 |---|---|
-| [`/`](index.html) | Wybór wersji |
-| [`/klasyczna/`](klasyczna/index.html) | Przewijana strona: murale, galeria obrazów, „Dlaczego warto?”, o mnie, kontakt |
-| [`/3d/`](3d/index.html) | Wirtualna sala w three.js (z CDN jsDelivr). Gdy nie może wystartować (brak WebGL, zablokowany CDN, błąd wczytania), pokazuje komunikat z linkiem do wersji klasycznej |
+| [`/`](index.html) | Strona główna: murale, galeria obrazów, „Dlaczego warto?”, o mnie, kontakt. Linkuje do galerii 3D (nawigacja, sekcja obrazów, stopka) |
+| [`/3d/`](3d/index.html) | Wirtualna sala w three.js (z CDN jsDelivr), z powrotem na stronę główną. Gdy nie może wystartować (brak WebGL, zablokowany CDN, błąd wczytania), pokazuje komunikat z linkiem do strony głównej |
+| [`/klasyczna/`](klasyczna/index.html) | Przekierowanie na `/` — stary adres z czasów wyboru wersji |
 
 ## Struktura
 
 ```
-index.html          wybór wersji
-klasyczna/          wersja przewijana
+index.html          strona główna
 3d/                 galeria 3D
-assets/img/         zdjęcia do strony: <nazwa>-800.jpg i <nazwa>-1600.jpg (srcset), podglądy do strony wyboru
+klasyczna/          przekierowanie na stronę główną
+assets/img/         zdjęcia do strony: <nazwa>-800.jpg i <nazwa>-1600.jpg (srcset)
 materialy/          oryginały zdjęć i teksty — lokalnie, poza repo (.gitignore)
 ```
 
@@ -32,7 +32,7 @@ i otwórz <http://localhost:8000>.
 
 ## Edycja treści
 
-- **Wersja klasyczna:** treść bezpośrednio w [`klasyczna/index.html`](klasyczna/index.html).
+- **Strona główna:** treść bezpośrednio w [`index.html`](index.html).
 - **Galeria 3D:** obiekty `WORKS`, `ABOUT`, `WHY`, `CONTACT` na początku skryptu w [`3d/index.html`](3d/index.html).
 - **Nowe zdjęcie:** zmniejsz do szerokości 800 i 1600 px (JPEG, jakość ~80), wrzuć do `assets/img/` i podepnij w obu wersjach.
 
