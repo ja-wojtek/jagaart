@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JAGA ART – wybierz wersję strony</title>
+<meta name="description" content="Jaga Art – murale, malowanie ścian, obrazy i ilustracje na zamówienie. Dwie wersje strony do wyboru.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..800,0..100,0..1&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --color-paper: oklch(14% 0.025 225);
+  --color-paper-2: oklch(18% 0.03 220);
+  --color-ink: oklch(93% 0.022 180);
+  --color-ink-2: oklch(81% 0.03 188);
+  --color-muted: oklch(67% 0.035 198);
+  --color-rule: oklch(33% 0.035 210);
+  --color-accent: oklch(82% 0.11 172);
+  --color-focus: oklch(85% 0.15 172);
+  --frame-hi: oklch(74% 0.09 85);
+  --frame-mid: oklch(48% 0.06 75);
+  --frame-low: oklch(26% 0.03 65);
+  --color-shadow: oklch(6% 0.02 230 / 0.85);
+  --font-display: "Fraunces", "Iowan Old Style", serif;
+  --font-body: "Geist", ui-sans-serif, sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--color-paper)}
+body{margin:0;min-height:100svh;display:grid;align-content:center;padding:64px 16px;color:var(--color-ink);font-family:var(--font-body);line-height:1.6;
+  background:radial-gradient(ellipse 60% 50% at 50% 0%,oklch(45% 0.1 185 / 0.3),transparent 70%),var(--color-paper)}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:4px}
+.display{font-family:var(--font-display);font-variation-settings:"SOFT" 100,"WONK" 1;font-weight:350;letter-spacing:-0.02em}
+header{text-align:center;margin-bottom:48px}
+h1{font-size:clamp(3rem,1.6rem + 6vw,6rem);line-height:1;margin:0}
+h1 em{font-style:normal;color:var(--color-accent)}
+header p{margin:16px auto 0;max-width:40ch;color:var(--color-ink-2);font-size:1.125rem}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;width:min(100%,1040px);margin-inline:auto}
+.choice{display:block;text-decoration:none;color:inherit;border-radius:4px}
+.frame{padding:12px;border-radius:2px;background:linear-gradient(135deg,var(--frame-hi),var(--frame-mid) 28%,var(--frame-low) 52%,var(--frame-mid) 74%,var(--frame-hi));
+  box-shadow:inset 0 0 0 2px var(--frame-low),0 30px 60px -24px var(--color-shadow);transition:transform .6s var(--ease-out)}
+.frame img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}
+.choice:hover .frame{transform:translateY(-6px) rotate(-0.4deg)}
+.choice h2{font-size:clamp(1.5rem,1.2rem + 1vw,2rem);line-height:1.1;margin:24px 0 6px}
+.choice p{margin:0;color:var(--color-muted);max-width:44ch}
+.choice span{display:inline-block;margin-top:16px;font-weight:500;color:var(--color-accent)}
+@media (max-width:720px){ .choices{grid-template-columns:minmax(0,1fr);gap:48px} }
+@media (prefers-reduced-motion:reduce){ .frame{transition:none} .choice:hover .frame{transform:none} }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="display">JAGA <em>ART</em></h1>
+  <p>Artystyczne malowanie ścian, ilustracji i murali na zamówienie. Wybierz wersję strony.</p>
+</header>
+<main class="choices">
+  <a class="choice" href="klasyczna/">
+    <div class="frame"><img src="assets/img/podglad-klasyczna.jpg" width="960" height="600" alt="Podgląd wersji klasycznej: nagłówek JAGA ART i zdjęcie przy sztaludze w złotej ramie"></div>
+    <h2 class="display">Wersja klasyczna</h2>
+    <p>Przewijana strona: murale, obrazy, o mnie i formularz kontaktowy. Szybka i wygodna na telefonie.</p>
+    <span>Otwórz →</span>
+  </a>
+  <a class="choice" href="3d/">
+    <div class="frame"><img src="assets/img/podglad-3d.jpg" width="960" height="600" alt="Podgląd galerii 3D: okrągła sala z pracami na ścianach i stawem z lotosami"></div>
+    <h2 class="display">Galeria 3D</h2>
+    <p>Wirtualna sala z pracami na ścianach i stawem z lotosami. Najlepiej na komputerze, wymaga grafiki 3D w przeglądarce.</p>
+    <span>Wejdź do sali →</span>
+  </a>
+</main>
+</body>
+</html>

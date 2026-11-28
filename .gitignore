@@ -1,0 +1,8 @@
+# oryginalne zdjęcia i teksty (pełna rozdzielczość, ~50 MB) — na stronę idą zmniejszone kopie z assets/img
+materialy/
+
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.claude/
