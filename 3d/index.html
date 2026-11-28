@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JAGA ART – galeria 3D</title>
+<meta name="description" content="Wirtualna sala Jaga Art – murale, malowanie ścian, obrazy i ilustracje na zamówienie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..800,0..100,0..1&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --color-paper: oklch(14% 0.025 225);
+  --color-ink:   oklch(93% 0.022 180);
+  --color-muted: oklch(67% 0.035 198);
+  --color-rule:  oklch(33% 0.035 210);
+  --color-accent:oklch(82% 0.11 172);
+  --color-gold:  oklch(80% 0.11 85);
+  --color-glass: oklch(14% 0.025 225 / 0.62);
+  --font-display: "Fraunces", "Iowan Old Style", serif;
+  --font-body: "Geist", ui-sans-serif, sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body)}
+canvas#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button,a{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.display{font-family:var(--font-display);font-variation-settings:"SOFT" 100,"WONK" 1;font-weight:350;letter-spacing:-0.02em}
+.glass{background:var(--color-glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid var(--color-rule);border-radius:999px}
+
+.plate{position:fixed;left:16px;top:16px;max-width:min(440px, calc(100% - 32px));padding:18px 22px;border-radius:14px;z-index:2;transition:opacity .45s var(--ease-out), transform .45s var(--ease-out)}
+.plate.is-out{opacity:0;transform:translateY(-8px)}
+.plate a{color:var(--color-accent);text-underline-offset:3px}
+.plate__num{font-size:.8125rem;letter-spacing:.12em;color:var(--color-gold)}
+.plate__title{margin:4px 0 2px;font-size:clamp(1.4rem, 1rem + 1.6vw, 2.1rem);line-height:1.1}
+.plate__meta{margin:0;font-size:.9375rem;color:var(--color-muted)}
+/* on wide screens the about text is readable on the wall itself */
+.plate__body{display:none}
+.plate.has-desc .plate__body{display:block;max-height:40vh;overflow:auto;margin-top:10px;font-size:.9375rem;line-height:1.5}
+.plate__body p{margin:0 0 .6em}
+
+.ctrl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+.ctrl button{min-width:52px;height:52px;display:grid;place-items:center;cursor:pointer;font-size:1.4rem;line-height:1}
+.ctrl #hallBtn{padding:0 22px;font-size:.9375rem;white-space:nowrap}
+.ctrl #hallBtn[aria-pressed="true"]{color:var(--color-accent);border-color:var(--color-accent)}
+.ctrl button:hover{border-color:var(--color-accent)}
+
+.hint{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);margin:0;padding:8px 16px;font-size:.8125rem;color:var(--color-muted);width:max-content;max-width:calc(100% - 32px);text-align:center;z-index:2;transition:opacity .8s}
+.hint.is-out{opacity:0}
+
+.veil{position:fixed;inset:0;display:grid;place-items:center;background:var(--color-paper);z-index:5;transition:opacity 1.2s var(--ease-out)}
+.veil.is-out{opacity:0;pointer-events:none}
+.veil svg{width:96px;animation:spin 9s linear infinite}
+.veil p{margin:16px auto 0;max-width:32ch;padding:0 16px;text-align:center;color:var(--color-muted);font-size:.9375rem;line-height:1.5}
+.veil a{color:var(--color-accent);text-underline-offset:3px}
+.veil.is-failed svg{animation:none;opacity:.5}
+.veil > div{display:grid;justify-items:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:640px){
+  .plate{padding:14px 18px}
+  .plate__body{display:block;max-height:30vh;overflow:auto;margin-top:10px;font-size:.875rem;line-height:1.5}
+  .hint{font-size:.75rem}
+}
+@media (prefers-reduced-motion:reduce){ .veil svg{animation:none} }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<canvas id="stage" tabindex="0" aria-label="Trójwymiarowa sala galerii z obrazami na ścianach i stawem z lotosami"></canvas>
+
+<p class="hint glass" id="hint">Kliknij pracę · strzałki ← → · przeciągnij, by się rozejrzeć</p>
+
+<section class="plate glass" id="plate" aria-live="polite">
+  <div class="plate__num" id="pNum"></div>
+  <h1 class="plate__title display" id="pTitle"></h1>
+  <p class="plate__meta" id="pMeta"></p>
+  <div class="plate__body" id="pBody"></div>
+</section>
+
+<nav class="ctrl" aria-label="Obrazy">
+  <button class="glass" id="prevBtn" type="button" aria-label="Poprzedni obraz">‹</button>
+  <button class="glass" id="hallBtn" type="button" aria-pressed="true">Cała sala</button>
+  <button class="glass" id="nextBtn" type="button" aria-label="Następny obraz">›</button>
+</nav>
+
+<div class="veil" id="veil">
+  <div>
+    <svg viewBox="-60 -60 120 120" aria-hidden="true" fill="none" stroke="oklch(80% 0.11 85)" stroke-width="1.6">
+      <g id="lp"><path d="M0,0 C-12,-16 -10,-38 0,-50 C10,-38 12,-16 0,0Z"/></g>
+      <use href="#lp" transform="rotate(45)"/><use href="#lp" transform="rotate(90)"/><use href="#lp" transform="rotate(135)"/>
+      <use href="#lp" transform="rotate(180)"/><use href="#lp" transform="rotate(225)"/><use href="#lp" transform="rotate(270)"/><use href="#lp" transform="rotate(315)"/>
+      <circle r="8" stroke="oklch(82% 0.11 172)"/>
+    </svg>
+    <p id="veilMsg">Zapalam światła w sali…</p>
+    <noscript><p>Galeria 3D wymaga JavaScriptu. <a href="../klasyczna/">Przejdź do zwykłej wersji strony</a>.</p></noscript>
+  </div>
+</div>
+
+<script>
+// The room can fail before its module code ever runs (CDN blocked, old browser, failed import), so the safety net lives in a classic script.
+// soft: only a note that loading is slow; the room may still start and lift the veil.
+// Hard failures are final — the first one names the cause, and the room never lifts the veil after it.
+window.fail3d = (why, soft) => {
+  if (window.room3dReady || window.room3dFailed) return;
+  if (!soft) window.room3dFailed = true;
+  const msg = document.getElementById('veilMsg'), veil = document.getElementById('veil');
+  msg.innerHTML = why + ' <a href="../klasyczna/">Przejdź do zwykłej wersji strony</a>.';
+  veil.classList.add('is-failed'); veil.classList.remove('is-out');
+};
+// file:// taints the photos, so WebGL can't upload them — the paintings would stay black
+if (location.protocol === 'file:') fail3d('Galeria 3D działa dopiero po otwarciu przez serwer (http/https).');
+// capture: also catches load errors of script elements (three.js from the CDN); fonts and images don't count
+addEventListener('error', e => (e instanceof ErrorEvent || e.target.tagName === 'SCRIPT') && fail3d('Nie udało się uruchomić galerii 3D.'), true);
+addEventListener('unhandledrejection', () => fail3d('Nie udało się uruchomić galerii 3D.'));
+setTimeout(() => fail3d('Galeria 3D ładuje się dłużej niż zwykle.', true), 15000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ── Prace: obiegają salę w tej kolejności. `aspect` + `forceAspect` przycina zdjęcie do ramy (od środka, `fx` przesuwa kadr w poziomie);
+      bez `forceAspect` rama ma proporcje zdjęcia. `desc` pojawia się na tabliczce, `area` to powierzchnia na ścianie w m² (domyślnie 6,5). ── */
+const WORKS = [
+  { title: 'Mural w pokoju dziecięcym', meta: 'malowanie ścian dla dzieci', src: '../assets/img/mural-dzieci-1600.jpg', frame: 'ebony', area: 9.5,
+    desc: ['Jeśli marzysz, by pokój Twojego dziecka zamienił się w bajkowy świat, mogę stworzyć tam kolorowy mural z ulubionymi bohaterami, zwierzątkami, kwiatami czy magicznymi stworzeniami. Razem wybierzemy kolory i motywy, które będą rozwijać wyobraźnię i sprawią, że wnętrze stanie się wyjątkowe.'] },
+  { title: 'Mural roślinny', meta: 'malowanie ścian dla dorosłych i firm', src: '../assets/img/mural-dzungla-1600.jpg', frame: 'ebony', area: 9.5,
+    desc: ['Tworzę także murale artystyczne do salonów, sypialni, biur czy restauracji. Mogą to być nowoczesne wzory, malarstwo dekoracyjne, motywy roślinne, geometryczne albo realistyczne. Najbardziej inspirują mnie ptaki i skrzydlate stworzenia – wolne i bliskie niebu.'] },
+  { title: 'Pełnia', meta: 'obraz na płótnie', src: '../assets/img/obraz-ksiezyc-1600.jpg', aspect: 3/4, forceAspect: true, frame: 'gold' },
+  { title: 'Lilie i koliber', meta: 'obraz na płótnie', src: '../assets/img/obraz-lilie-1600.jpg', aspect: 4/3, forceAspect: true, frame: 'ebony', mat: true },
+  { title: 'Lotos i fazy księżyca', meta: 'obraz na płótnie', src: '../assets/img/obraz-lotos-mandala-1600.jpg', aspect: 1, forceAspect: true, frame: 'gold' },
+  { title: 'Koliber', meta: 'ilustracja', src: '../assets/img/obraz-koliber-1600.jpg', aspect: 2/3, forceAspect: true, frame: 'ebony' },
+  { title: 'Lotos', meta: 'detal obrazu', src: '../assets/img/obraz-lotos-1137.jpg', aspect: 3/4, forceAspect: true, frame: 'gold', mat: true },
+  { title: 'Przy pracy', meta: 'obraz w trakcie malowania', src: '../assets/img/przy-pracy-1600.jpg', aspect: 21/9, forceAspect: true, frame: 'gold' },
+];
+
+/* ── Ściana „O mnie”: portret kadrowany do 4:5, `portraitFx` przesuwa kadr w poziomie. ── */
+const ABOUT = {
+  name: 'Jaga', meta: 'Jaga Art · murale, ilustracje i obrazy na zamówienie', portrait: '../assets/img/portret-1600.jpg', portraitFx: 0.82,
+  text: [
+    'Cześć, jestem Jaga – a czasem Jaguś 😉',
+    'Tworzę niepowtarzalne murale, ilustracje i obrazy na zamówienie. Kocham malować zwierzęta, rośliny, baśniowe postacie i magiczne światy – zarówno na płótnie, papierze, jak i przede wszystkim na ścianach.',
+    'To właśnie artystyczne malowanie ścian daje mi największą przestrzeń do tworzenia i sprawia, że wnętrza stają się wyjątkowe i pełne życia.',
+  ],
+};
+
+/* ── Ściana „Dlaczego warto?” + kontakt. ── */
+const WHY = [
+  'Artystyczne malowanie ścian na zamówienie – unikatowe i dopasowane do Twojej przestrzeni.',
+  'Personalizowane murale – razem możemy zaprojektować motyw, który najlepiej odda klimat wnętrza.',
+  'Indywidualne podejście – intuicyjnie dobieram kolory, kompozycję i styl, by całość harmonizowała z przestrzenią.',
+  'Energia i radość – moje prace mają wnosić pozytywne emocje i ożywiać przestrzeń.',
+];
+const CONTACT = {
+  email: 'adres@email.pl',
+  text: [
+    'Zapraszam do kontaktu, jeśli marzysz o:',
+    '• muralu na ścianę w domu lub mieszkaniu,',
+    '• artystycznym malowaniu pokoju dziecięcego,',
+    '• obrazie dekoracyjnym lub ilustracji na zamówienie,',
+    '• wyjątkowej ozdobie ściany w biurze, restauracji czy kawiarni.',
+  ],
+};
+
+const N = 10, APO = 10, WALL_H = 6.5, ART_Y = 2.4, POOL_R = 3;
+const SIDE = 2 * APO * Math.tan(Math.PI / N);
+// works fill walls in this order; walls left over get glowing mandalas
+const WORK_SLOTS = [0, 1, 2, 4, 5, 6, 7, 9], ABOUT_SLOT = 3, CONTACT_SLOT = 8;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+
+/* ── renderer ── */
+if (window.room3dFailed) throw new Error('3d disabled');   // e.g. file:// — don't spin up WebGL behind the message
+const canvas = $('stage');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch { fail3d('Ta przeglądarka nie obsługuje grafiki 3D (WebGL).'); throw new Error('no webgl'); }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x061219);
+scene.fog = new THREE.FogExp2(0x061219, 0.028);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 80);
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ── small helpers ── */
+const rand = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const polar = (r, a, y) => new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a));
+const wallAngle = s => s * 2 * Math.PI / N;
+const canvasTex = (cv, repeat) => {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+};
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const petalPath = (g, len, wid) => {
+  g.beginPath(); g.moveTo(0, 0);
+  g.bezierCurveTo(-wid, -len * 0.3, -wid * 0.8, -len * 0.75, 0, -len);
+  g.bezierCurveTo(wid * 0.8, -len * 0.75, wid, -len * 0.3, 0, 0);
+};
+
+// hippie mandala: seed of life + lotus petal rings + dotted orbits
+function drawMandala(g, S, { bg, line, accent, petal }) {
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, S, S); }
+  g.save(); g.translate(S / 2, S / 2); g.lineCap = 'round';
+  const R = S * 0.48;
+  g.strokeStyle = line; g.lineWidth = S * 0.0025;
+  for (const k of [0.12, 0.3, 0.62, 0.94, 1]) { g.beginPath(); g.arc(0, 0, R * k, 0, 7); g.stroke(); }
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.arc(Math.cos(a) * R * 0.15, Math.sin(a) * R * 0.15, R * 0.15, 0, 7); g.stroke(); }
+  const ring = (n, r0, len, wid, stroke, fill, off = 0) => {
+    for (let i = 0; i < n; i++) {
+      g.save(); g.rotate(off + i * 2 * Math.PI / n); g.translate(0, -r0); petalPath(g, len, wid);
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      g.strokeStyle = stroke; g.stroke(); g.restore();
+    }
+  };
+  g.lineWidth = S * 0.003;
+  ring(8, R * 0.3, R * 0.32, R * 0.09, accent, petal);
+  ring(16, R * 0.62, R * 0.3, R * 0.07, line, null, Math.PI / 16);
+  ring(16, R * 0.62, R * 0.22, R * 0.045, accent, null);
+  g.fillStyle = accent;
+  for (const [r, n, d] of [[0.78, 48, 0.006], [0.97, 96, 0.004]]) for (let i = 0; i < n; i++) {
+    const a = i * 2 * Math.PI / n; g.beginPath(); g.arc(Math.cos(a) * R * r, Math.sin(a) * R * r, S * d, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+/* ── room: jute walls with a gold lotus ornament ── */
+const wallTex = (() => {
+  const W = 1024, H = Math.round(W * WALL_H / SIDE), [c, g] = mkCanvas(W, H);
+  g.fillStyle = '#2e5860'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9000; i++) {   // crossed jute fibres
+    const hz = i & 1, x = rand() * W, y = rand() * H, l = 6 + rand() * 40;
+    g.strokeStyle = rand() < 0.5 ? `rgba(200,240,235,${0.03 + rand() * 0.05})` : `rgba(0,10,15,${0.06 + rand() * 0.1})`;
+    g.lineWidth = 0.6 + rand() * 1.4;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(hz ? x + l : x + rand() * 2, hz ? y + rand() * 2 : y + l); g.stroke();
+  }
+  const m = H / WALL_H;   // px per metre
+  g.fillStyle = '#0d2025'; g.fillRect(0, H - 0.32 * m, W, 0.32 * m);
+  g.fillStyle = '#c9a85c'; g.fillRect(0, H - 0.34 * m, W, 3); g.fillRect(0, 0.22 * m, W, 3);
+  g.save(); g.translate(W / 2, (WALL_H - 5.05) * m); g.strokeStyle = '#d6b46a'; g.lineWidth = 3;
+  for (const [a, s] of [[-62, 0.7], [62, 0.7], [-36, 0.85], [36, 0.85], [-14, 0.95], [14, 0.95], [0, 1.05]]) {
+    g.save(); g.rotate(a * Math.PI / 180); petalPath(g, 0.6 * m * s, 0.15 * m * s); g.stroke(); g.restore();
+  }
+  g.beginPath(); g.moveTo(-0.9 * m, 6); g.bezierCurveTo(-0.4 * m, 0.12 * m, 0.4 * m, 0.12 * m, 0.9 * m, 6); g.stroke();
+  g.fillStyle = '#d6b46a';
+  for (const [x, y, r] of [[0, -0.75, 6], [-0.42, -0.62, 4], [0.42, -0.62, 4], [-1.1, 0.02, 3], [1.1, 0.02, 3]]) { g.beginPath(); g.arc(x * m, y * m, r, 0, 7); g.fill(); }
+  g.restore();
+  return canvasTex(c);
+})();
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd6b06a, metalness: 1, roughness: 0.32, envMap: envTex, envMapIntensity: 0.9 });
+const goldDark = new THREE.MeshStandardMaterial({ color: 0x8a6a35, metalness: 1, roughness: 0.45, envMap: envTex, envMapIntensity: 0.7 });
+const ebonyMat = new THREE.MeshStandardMaterial({ color: 0x15191d, metalness: 0.2, roughness: 0.35, envMap: envTex, envMapIntensity: 0.6 });
+const matMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: 0.9 });
+
+const wallGeo = new THREE.PlaneGeometry(SIDE + 0.02, WALL_H);
+for (let s = 0; s < N; s++) {
+  const w = new THREE.Mesh(wallGeo, wallMat), a = wallAngle(s);
+  w.position.copy(polar(APO, a, WALL_H / 2)); w.lookAt(0, WALL_H / 2, 0); scene.add(w);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, WALL_H, 12), goldDark);   // corner pilaster
+  p.position.copy(polar(APO / Math.cos(Math.PI / N) - 0.05, a + Math.PI / N, WALL_H / 2)); scene.add(p);
+}
+
+// ceiling: slowly turning sun mandala
+const ceilTex = (() => { const [c, g] = mkCanvas(2048, 2048);
+  drawMandala(g, 2048, { bg: '#08171d', line: '#3f8f8c', accent: '#d6b46a', petal: 'rgba(138,127,208,0.18)' }); return canvasTex(c); })();
+const ceiling = new THREE.Mesh(new THREE.CircleGeometry(APO * 1.1, 64), new THREE.MeshBasicMaterial({ map: ceilTex, color: 0x9a9a9a }));
+ceiling.rotation.x = Math.PI / 2; ceiling.position.y = WALL_H; scene.add(ceiling);
+
+// floor: dark stone with a petal rosette around the pond
+const floorTex = (() => { const S = 2048, [c, g] = mkCanvas(S, S);
+  g.fillStyle = '#0c1b20'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${rand() < .5 ? '120,170,170' : '0,0,0'},${rand() * 0.06})`; g.fillRect(rand() * S, rand() * S, 2 + rand() * 6, 2 + rand() * 6); }
+  g.save(); g.translate(S / 2, S / 2); const m = S / 2 / (APO * 1.1);
+  g.strokeStyle = 'rgba(214,180,106,0.35)'; g.lineWidth = 3;
+  for (const r of [3.35, 3.6, 6.2]) { g.beginPath(); g.arc(0, 0, r * m, 0, 7); g.stroke(); }
+  for (let i = 0; i < 24; i++) { g.save(); g.rotate(i * Math.PI / 12); g.translate(0, -3.6 * m); petalPath(g, 2.2 * m, 0.45 * m); g.strokeStyle = 'rgba(63,143,140,0.4)'; g.stroke(); g.restore(); }
+  g.restore(); return canvasTex(c); })();
+const floor = new THREE.Mesh(new THREE.CircleGeometry(APO * 1.1, 64), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.75 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+/* ── lotus pond ── */
+const water = new Reflector(new THREE.CircleGeometry(POOL_R, 72), {
+  textureWidth: innerWidth * renderer.getPixelRatio() * 0.5, textureHeight: innerHeight * renderer.getPixelRatio() * 0.5,
+  color: 0x5d9aa3, clipBias: 0.003,
+});
+water.rotation.x = -Math.PI / 2; water.position.y = 0.02; scene.add(water);
+const rippleTex = (() => { const S = 1024, [c, g] = mkCanvas(S, S);
+  for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(150,230,220,${0.05 + rand() * 0.12})`; g.lineWidth = 2 + rand() * 4;
+    g.beginPath(); g.arc(S / 2, S / 2, (i + rand()) * S / 54, rand() * 6, rand() * 6 + 2 + rand() * 3); g.stroke(); }
+  return canvasTex(c); })();
+const ripples = new THREE.Mesh(new THREE.CircleGeometry(POOL_R, 72),
+  new THREE.MeshBasicMaterial({ map: rippleTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.6 }));
+ripples.rotation.x = -Math.PI / 2; ripples.position.y = 0.03; scene.add(ripples);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(POOL_R + 0.06, 0.1, 14, 128), goldMat);
+rim.rotation.x = Math.PI / 2; rim.position.y = 0.05; scene.add(rim);
+
+// one lotus = a single merged mesh: 4 rings of cupped petals + seed pod
+const lotusGeo = (() => {
+  const petal = new THREE.PlaneGeometry(1, 1, 5, 10); petal.translate(0, 0.5, 0);
+  const pos = petal.attributes.position, cols = [], base = new THREE.Color(0xfff4ea), tip = new THREE.Color(0xe77fb8), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i), w = 0.42 * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.75) * (1 - 0.3 * v);
+    const x = u * w * 2;
+    pos.setXYZ(i, x * 0.5, v * 0.62, -x * x * 0.9 + v * v * 0.1);
+    c.copy(base).lerp(tip, Math.pow(v, 1.6)); cols.push(c.r, c.g, c.b);
+  }
+  petal.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); petal.computeVertexNormals();
+  const parts = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (const [n, tilt, s, off] of [[6, 0.22, 0.7, 0], [8, 0.55, 0.92, 0.4], [10, 0.98, 1.05, 0.1], [12, 1.32, 1, 0.3]]) for (let i = 0; i < n; i++) {
+    e.set(tilt, off + i * 2 * Math.PI / n, 0, 'YXZ');
+    parts.push(petal.clone().applyMatrix4(m.compose(new THREE.Vector3(), q.setFromEuler(e), new THREE.Vector3(s, s, s))));
+  }
+  const pod = new THREE.CylinderGeometry(0.11, 0.08, 0.1, 18).translate(0, 0.08, 0);
+  pod.setAttribute('color', new THREE.Float32BufferAttribute(new Array(pod.attributes.position.count).fill(0).flatMap(() => [0.95, 0.78, 0.3]), 3));
+  return mergeGeometries([...parts.map(p => p.toNonIndexed()), pod.toNonIndexed()]);
+})();
+const lotusMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: 0x8a4a78, emissiveIntensity: 0.55 });
+const padMat = new THREE.MeshStandardMaterial({ color: 0x3f7f48, roughness: 0.55, side: THREE.DoubleSide, emissive: 0x0a2a14, emissiveIntensity: 0.6 });
+const haloTex = (() => { const [c, g] = mkCanvas(128, 128), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return canvasTex(c); })();
+
+const floaters = [];
+for (const [r, a, s] of [[0, 0, 1.35], [1.75, 0.6, 0.85], [1.9, 2.5, 0.95], [2.1, 4.1, 0.75], [1.4, 5.3, 0.7]]) {
+  const g = new THREE.Group(), l = new THREE.Mesh(lotusGeo, lotusMat);
+  l.scale.setScalar(s); l.position.y = 0.04; g.add(l);
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(0.62 * s, 40, 0.3, Math.PI * 2 - 0.3), padMat);
+  pad.rotation.x = -Math.PI / 2; g.add(pad);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xd98ad0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.setScalar(1.9 * s); halo.position.y = 0.35 * s; g.add(halo);
+  g.position.copy(polar(r, a, 0.06)); g.rotation.y = rand() * 6; scene.add(g);
+  floaters.push({ g, ph: rand() * 6, spin: (rand() - 0.5) * 0.05 });
+}
+for (let i = 0; i < 9; i++) {   // loose lily pads
+  const s = 0.35 + rand() * 0.3, pad = new THREE.Mesh(new THREE.CircleGeometry(s, 32, 0.25, Math.PI * 2 - 0.25), padMat);
+  pad.rotation.x = -Math.PI / 2; pad.rotation.z = rand() * 6;
+  const g = new THREE.Group(); g.add(pad); g.position.copy(polar(0.9 + rand() * 1.7, i * 0.7 + rand() * 0.4, 0.06)); scene.add(g);
+  floaters.push({ g, ph: rand() * 6, spin: (rand() - 0.5) * 0.08 });
+}
+
+/* ── light ── */
+scene.add(new THREE.HemisphereLight(0x3d8090, 0x05080a, 0.55));
+const pondLight = new THREE.PointLight(0xffc6e2, 14, 0, 2); pondLight.position.set(0, 2.6, 0); scene.add(pondLight);
+
+// pollen / fireflies
+const POLLEN = 280, pollenPos = new Float32Array(POLLEN * 3), pollenCol = new Float32Array(POLLEN * 3), pollenSeed = [];
+const pal = [new THREE.Color(0xe7c77a), new THREE.Color(0x8fe3c0), new THREE.Color(0xb9a8ff)];
+for (let i = 0; i < POLLEN; i++) {
+  const p = polar(Math.sqrt(rand()) * (APO - 1), rand() * 7, rand() * WALL_H);
+  pollenPos.set([p.x, p.y, p.z], i * 3); pollenCol.set(pal[i % 3].toArray(), i * 3);
+  pollenSeed.push({ x: p.x, z: p.z, v: 0.05 + rand() * 0.12, ph: rand() * 6 });
+}
+const pollenGeo = new THREE.BufferGeometry();
+pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+pollenGeo.setAttribute('color', new THREE.BufferAttribute(pollenCol, 3));
+scene.add(new THREE.Points(pollenGeo, new THREE.PointsMaterial({ size: 0.07, map: haloTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+// glowing mandalas on the walls left without a work
+const emblems = [];
+const emblemTex = (() => { const [c, g] = mkCanvas(1024, 1024);
+  drawMandala(g, 1024, { line: 'rgba(120,224,200,0.9)', accent: 'rgba(230,196,120,1)', petal: 'rgba(185,168,255,0.25)' }); return canvasTex(c); })();
+const emblem = size => { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size),
+  new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 })); emblems.push(m); return m; };
+const usedSlots = [ABOUT_SLOT, CONTACT_SLOT, ...WORK_SLOTS.slice(0, WORKS.length)];
+for (const s of [...Array(N).keys()].filter(s => !usedSlots.includes(s))) {
+  const holder = new THREE.Group(), a = wallAngle(s);
+  holder.position.copy(polar(APO - 0.03, a, 2.9)); holder.lookAt(0, 2.9, 0);
+  holder.add(emblem(4.6)); scene.add(holder);
+}
+
+/* ── works ── */
+const loadImg = src => new Promise((ok, fail) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+
+async function artTexture(w) {
+  const img = await loadImg(w.src);
+  const asp = !w.forceAspect ? img.naturalWidth / img.naturalHeight : w.aspect;
+  const L = Math.min(2048, renderer.capabilities.maxTextureSize);
+  const [c, g] = mkCanvas(asp >= 1 ? L : Math.round(L * asp), asp >= 1 ? Math.round(L / asp) : L);
+  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 800, s = Math.max(c.width / iw, c.height / ih);   // cover-crop
+  g.drawImage(img, (c.width - iw * s) * (w.fx ?? 0.5), (c.height - ih * s) / 2, iw * s, ih * s);
+  return { tex: canvasTex(c), asp };
+}
+
+// stops = works + the about wall; sorted by wall angle once everything hangs
+const arts = [], hitTargets = [];
+function framed(tex, pw, ph, w) {
+  const mat = w.mat ? 0.2 : 0, b = 0.13, d = 0.11, ow = pw + 2 * mat, oh = ph + 2 * mat;
+  const frameMat = w.frame === 'ebony' ? ebonyMat : goldMat;
+  const g = new THREE.Group();
+  const back = new THREE.Mesh(new THREE.BoxGeometry(ow, oh, 0.04), ebonyMat); back.position.z = 0.02; g.add(back);
+  if (mat) { const m = new THREE.Mesh(new THREE.PlaneGeometry(ow, oh), matMat); m.position.z = 0.041; g.add(m); }
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  art.position.z = 0.045; g.add(art);
+  for (const [sx, sy, x, y] of [[ow + 2 * b, b, 0, (oh + b) / 2], [ow + 2 * b, b, 0, -(oh + b) / 2], [b, oh, (ow + b) / 2, 0], [b, oh, -(ow + b) / 2, 0]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, d), frameMat); bar.position.set(x, y, d / 2); g.add(bar);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(sx === b ? 0.025 : sx - 2 * b + 0.05, sy === b ? 0.025 : sy, 0.02), goldDark);
+    lip.position.set(x === 0 ? 0 : Math.sign(x) * (ow / 2 + 0.0125), y === 0 ? 0 : Math.sign(y) * (oh / 2 + 0.0125), d * 0.75); g.add(lip);
+  }
+  return { g, art, fw: ow + 2 * b, fh: oh + 2 * b };
+}
+function onWall(g, a) {
+  g.position.copy(polar(APO - 0.02, a, ART_Y)); g.lookAt(0, ART_Y, 0); scene.add(g);
+}
+function addSpot(a, cone) {
+  const spot = new THREE.SpotLight(0xfff0d6, 130, 0, cone, 0.65, 2);
+  spot.position.copy(polar(APO - 3.2, a, WALL_H - 0.3)); spot.target.position.copy(polar(APO, a, ART_Y - 0.2));
+  scene.add(spot, spot.target);
+}
+function addStop(stop, hits) {
+  arts.push(stop);
+  for (const h of hits) { h.userData.stop = stop; hitTargets.push(h); }
+}
+
+function hang(w, tex, asp) {
+  // equal visual weight (murals get more), kept inside the wall
+  const area = w.area || 6.5;
+  let pw = Math.sqrt(area * asp), ph = Math.sqrt(area / asp);
+  const k = Math.min(1, 4.8 / pw, 2.8 / ph); pw *= k; ph *= k;
+  const f = framed(tex, pw, ph, w), a = wallAngle(WORK_SLOTS[arts.length]);
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.015), goldMat);
+  plaque.position.set(0, -f.fh / 2 - 0.38, 0.01); f.g.add(plaque);
+  onWall(f.g, a); addSpot(a, 0.5);
+  // works with a description: on wide screens the plate covers the left of the view, so frame wider and shift the work right
+  addStop({ ...w, angle: a, fw: f.fw * (w.desc ? 1.45 : 1), fwNarrow: f.fw, offWide: w.desc ? -0.22 * f.fw : 0, fh: f.fh + 0.5 }, [f.art]);
+}
+
+/* ── about wall: framed portrait on the left, a painted text plaque on the right ── */
+function wrapText(g, text, x, y, maxW, lh, draw = true) {
+  let line = '';
+  for (const word of text.split(' ')) {
+    const t = line ? line + ' ' + word : word;
+    if (line && g.measureText(t).width > maxW) { if (draw) g.fillText(line, x, y); y += lh; line = word; } else line = t;
+  }
+  if (draw) g.fillText(line, x, y); return y + lh;
+}
+// painted text plaque; grows with the text. `email` is set in gold under the paragraphs
+const PLAQUE_W = 3.5, PLAQUE_X = 1.35, SIDE_X = -2.05;
+async function plaque(heading, paras, email, W = PLAQUE_W, X = PLAQUE_X) {
+  await Promise.all(['400 140px Fraunces', '400 46px Geist'].map(f => document.fonts.load(f))).catch(() => {});
+  const S = 500, [c, g] = mkCanvas(W * S, 1);   // 500 px per metre
+  const BODY = '400 46px Geist, sans-serif', MAIL = '400 76px Fraunces, serif';
+  const layout = draw => paras.reduce((y, p) => wrapText(g, p, 90, y, c.width - 180, 68, draw) + 26, 330);
+  g.font = BODY; const textEnd = layout(false);
+  c.height = Math.max(Math.round(textEnd + (email ? 120 : 0)) + 40, 700);   // resizing resets ctx state
+  g.fillStyle = 'rgba(6,18,25,0.62)'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 40); g.fill();
+  g.strokeStyle = 'rgba(214,180,106,0.55)'; g.lineWidth = 3; g.beginPath(); g.roundRect(18, 18, c.width - 36, c.height - 36, 28); g.stroke();
+  g.fillStyle = '#e7c77a'; g.font = '400 140px Fraunces, serif'; g.fillText(heading, 90, 210);
+  g.save(); g.translate(c.width - 170, 200); g.strokeStyle = '#d6b46a'; g.lineWidth = 3;
+  for (const r of [-50, -20, 20, 50, 0]) { g.save(); g.rotate(r * Math.PI / 180); petalPath(g, 90, 24); g.stroke(); g.restore(); }
+  g.restore();
+  g.fillStyle = '#d9ece8'; g.font = BODY; layout(true);
+  if (email) { g.fillStyle = '#8fe3c0'; g.font = MAIL; g.fillText(email, 90, textEnd + 70); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W * c.height / c.width),
+    new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, toneMapped: false }));
+  m.position.set(X, 0, 0.03);
+  return m;
+}
+
+async function buildContact() {
+  const grp = new THREE.Group(), a = wallAngle(CONTACT_SLOT), W = 3, X = 1.6;
+  const [why, text] = await Promise.all([plaque('Dlaczego warto?', WHY, null, W, -X), plaque('Kontakt', CONTACT.text, CONTACT.email, W, X)]);
+  grp.add(why, text);
+  onWall(grp, a); addSpot(a, 0.62);
+  const h = Math.max(why.geometry.parameters.height, text.geometry.parameters.height);
+  addStop({ label: 'KONTAKT', title: 'Razem stworzymy coś niezwykłego', email: CONTACT.email, angle: a,
+            body: ['Najbardziej cenię współtworzenie – kiedy wspólnie z klientem rodzi się pomysł, który zmienia się w coś magicznego, pięknego i niepowtarzalnego.', ...CONTACT.text],
+            fw: 6.5, fh: Math.max(3.2, h + 0.4), fwNarrow: W + 0.3, offNarrow: X, dyNarrow: -0.9 }, [why, text]);
+}
+
+async function buildAbout() {
+  const PW = 1.5, PH = 1.875, PX = SIDE_X;
+  let portrait;
+  if (ABOUT.portrait) portrait = (await artTexture({ src: ABOUT.portrait, aspect: PW / PH, forceAspect: true, fx: ABOUT.portraitFx })).tex;
+  else {
+    const [c, g] = mkCanvas(800, 1000), gr = g.createLinearGradient(0, 0, 0, 1000);
+    gr.addColorStop(0, '#12333a'); gr.addColorStop(1, '#081a20'); g.fillStyle = gr; g.fillRect(0, 0, 800, 1000);
+    g.save(); g.globalAlpha = 0.35; g.translate(0, 100); drawMandala(g, 800, { line: '#3f8f8c', accent: '#d6b46a', petal: 'rgba(138,127,208,0.3)' }); g.restore();
+    g.fillStyle = '#8fb3b0'; g.font = '500 40px Geist, sans-serif'; g.textAlign = 'center'; g.fillText('miejsce na portret', 400, 900);
+    portrait = canvasTex(c);
+  }
+
+  const grp = new THREE.Group(), a = wallAngle(ABOUT_SLOT);
+  const f = framed(portrait, PW, PH, { frame: 'ebony', mat: true }); f.g.position.x = PX; grp.add(f.g);
+  const text = await plaque('O mnie', ABOUT.text); grp.add(text);
+  onWall(grp, a); addSpot(a, 0.62);
+  addStop({ label: 'O MNIE', title: ABOUT.name, meta: ABOUT.meta, body: ABOUT.text, angle: a,
+            fw: 6.5, fh: Math.max(3.2, text.geometry.parameters.height + 0.4), fwNarrow: f.fw + 0.3, offNarrow: PX, dyNarrow: -0.9 }, [f.art, text]);
+}
+
+/* ── camera rig: camera on a signed radius along the view direction ψ.
+      rc < 0 = standing behind the pond looking across; rc > 0 = in front of the wall at ψ.
+      Going hall → painting flies the camera over the pond, never through the look target. ── */
+const rig = { psi: 0, rc: -8.3, cy: 4.2, rt: 4, ty: 1.4, off: 0 };
+let mode = 'hall', cur = 0, tween = null, lastInput = performance.now();
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function viewDist(art) {
+  const t = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), narrow = innerWidth < 640;
+  const fw = narrow && art.fwNarrow ? art.fwNarrow : art.fw;
+  return THREE.MathUtils.clamp(Math.max(art.fh / ((narrow ? 0.55 : 0.68) * t), fw / (0.84 * t * camera.aspect)), 2.6, 9.5);
+}
+// off: sideways shift along the wall — phones frame just the portrait of the about wall
+const artRig = i => ({ psi: arts[i].angle, rc: APO - viewDist(arts[i]), cy: ART_Y - 0.15, rt: APO, ty: ART_Y - (innerWidth < 640 ? arts[i].dyNarrow ?? -0.3 : -0.1),
+                       off: innerWidth < 640 ? arts[i].offNarrow || 0 : arts[i].offWide || 0 });
+const hallRig = () => ({ psi: rig.psi, rc: -8.3, cy: 4.2, rt: 4, ty: 1.4, off: 0 });
+
+function animateTo(to, base) {
+  const from = { ...rig }; to = { ...to, psi: from.psi + wrapPi(to.psi - from.psi) };
+  const dur = reduce ? 250 : base + Math.abs(to.psi - from.psi) * 420;
+  tween = { from, to, t0: performance.now(), dur };
+}
+function goTo(i) {
+  cur = (i + arts.length) % arts.length; mode = 'art';
+  animateTo(artRig(cur), rig.rc < 0 ? 1900 : 900); showPlate(); lastInput = performance.now();
+}
+function toHall() { mode = 'hall'; animateTo(hallRig(), 1600); showPlate(); }
+const nearest = () => arts.reduce((b, a, i) => Math.abs(wrapPi(a.angle - rig.psi)) < Math.abs(wrapPi(arts[b].angle - rig.psi)) ? i : b, 0);
+const step = dir => mode === 'hall' ? goTo(nearest()) : goTo(cur + dir);
+
+/* ── UI ── */
+const plate = $('plate');
+function showPlate() {
+  plate.classList.add('is-out');
+  $('hallBtn').setAttribute('aria-pressed', mode === 'hall');
+  setTimeout(() => {
+    const a = mode === 'art' && arts[cur];
+    if (!a) { $('pNum').textContent = 'SALA'; $('pTitle').textContent = 'Jaga Art'; $('pMeta').textContent = `murale, ilustracje i obrazy · wybierz pracę, by podejść bliżej`; }
+    else { $('pNum').textContent = a.label || `${String(cur + 1).padStart(2, '0')} / ${String(arts.length).padStart(2, '0')}`; $('pTitle').textContent = a.title; $('pMeta').textContent = a.meta || ''; }
+    if (a && a.email) $('pMeta').replaceChildren(Object.assign(document.createElement('a'), { href: 'mailto:' + a.email, textContent: a.email }));
+    plate.classList.toggle('has-desc', !!(a && a.desc));
+    $('pBody').replaceChildren(...(a && (a.desc || a.body) || []).map(t => Object.assign(document.createElement('p'), { textContent: t })));
+    plate.classList.remove('is-out');
+  }, reduce ? 0 : 380);
+}
+$('prevBtn').onclick = () => step(-1);
+$('nextBtn').onclick = () => step(1);
+$('hallBtn').onclick = () => mode === 'hall' ? goTo(nearest()) : toHall();
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'Escape' || e.key === 'ArrowUp') toHall();
+  else if ((e.key === 'Enter' || e.key === 'ArrowDown') && mode === 'hall') goTo(nearest());
+});
+
+/* ── pointer: click a painting, drag to look around (hall) or swipe (painting) ── */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), look = { x: 0, y: 0 };
+let drag = null, hintGone = false;
+const pick = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(hitTargets)[0]; };
+const hideHint = () => { if (!hintGone) { hintGone = true; $('hint').classList.add('is-out'); } };
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, psi: rig.psi, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  look.x = e.clientX / innerWidth - 0.5; look.y = e.clientY / innerHeight - 0.5;
+  if (drag) {
+    const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx), Math.abs(e.clientY - drag.y));
+    if (mode === 'hall' && drag.moved > 6) { tween = null; rig.psi = drag.psi - dx * 0.005; lastInput = performance.now(); hideHint(); }
+  } else if (e.pointerType === 'mouse') canvas.style.cursor = pick(e) ? 'pointer' : 'grab';
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (drag.moved < 6) { const h = pick(e), i = h ? arts.indexOf(h.object.userData.stop) : -1; if (h) { hideHint(); if (mode === 'hall' || i !== cur) goTo(i); else if (arts[i].email) location.href = 'mailto:' + arts[i].email; } }
+  else if (mode === 'art' && Math.abs(dx) > 50) { hideHint(); step(dx < 0 ? 1 : -1); }
+  drag = null;
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+let wheelLock = 0;
+addEventListener('wheel', e => {
+  const now = performance.now(); if (now < wheelLock || Math.abs(e.deltaY) < 8) return;
+  wheelLock = now + 900; hideHint(); step(e.deltaY > 0 ? 1 : -1);
+}, { passive: true });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  water.getRenderTarget().setSize(innerWidth * renderer.getPixelRatio() * 0.5, innerHeight * renderer.getPixelRatio() * 0.5);
+  if (mode === 'art' && !tween) Object.assign(rig, artRig(cur));
+});
+
+/* ── loop ── */
+const clock = new THREE.Clock(), sway = new THREE.Vector3(), tgt = new THREE.Vector3(), lk = { x: 0, y: 0 };
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now();
+  if (tween) {
+    const k = ease(Math.min(1, (now - tween.t0) / tween.dur));
+    for (const key in rig) rig[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * k;
+    if (k === 1) tween = null;
+  } else if (mode === 'hall' && !drag && !reduce && now - lastInput > 2500) rig.psi += dt * 0.035;
+
+  // pointer parallax: the frames shift against the wall, so depth reads even when standing still
+  const p = reduce ? 0 : 1;
+  lk.x += (look.x * p - lk.x) * 0.06; lk.y += (look.y * p - lk.y) * 0.06;
+  const side = new THREE.Vector3(-Math.sin(rig.psi), 0, Math.cos(rig.psi));
+  camera.position.copy(polar(rig.rc, rig.psi, rig.cy - lk.y * 0.25)).addScaledVector(side, rig.off + lk.x * (mode === 'art' ? 0.5 : 0.9));
+  tgt.copy(polar(rig.rt, rig.psi, rig.ty)).addScaledVector(side, rig.off);
+  camera.lookAt(tgt);
+
+  if (!reduce) {
+    ceiling.rotation.z = t * 0.012;
+    ripples.rotation.z = -t * 0.03;
+    for (const m of emblems) m.rotation.z = t * 0.05;
+    for (const f of floaters) { f.g.position.y = 0.06 + Math.sin(t * 0.8 + f.ph) * 0.012; f.g.rotation.y += f.spin * dt; f.g.rotation.z = Math.sin(t * 0.6 + f.ph) * 0.02; }
+    for (let i = 0; i < POLLEN; i++) {
+      const s = pollenSeed[i]; let y = pollenPos[i * 3 + 1] + s.v * dt; if (y > WALL_H) y = 0;
+      pollenPos[i * 3] = s.x + Math.sin(t * 0.3 + s.ph) * 0.4; pollenPos[i * 3 + 1] = y; pollenPos[i * 3 + 2] = s.z + Math.cos(t * 0.25 + s.ph) * 0.4;
+    }
+    pollenGeo.attributes.position.needsUpdate = true;
+    pondLight.intensity = 14 + Math.sin(t * 0.7) * 2;
+  }
+  renderer.render(scene, camera);
+}
+
+try {
+  const loaded = await Promise.all(WORKS.slice(0, WORK_SLOTS.length).map(artTexture));
+  loaded.forEach(({ tex, asp }, i) => hang(WORKS[i], tex, asp));
+  await buildAbout();
+  await buildContact();
+  arts.sort((p, q) => p.angle - q.angle);
+} catch {
+  fail3d('Nie udało się wczytać zdjęć prac.'); throw new Error('art load');
+}
+renderer.compile(scene, camera);
+renderer.setAnimationLoop(frame);
+const deep = parseInt(location.hash.slice(1), 10);
+if (deep >= 1 && deep <= arts.length) goTo(deep - 1); else showPlate();
+if (!window.room3dFailed) requestAnimationFrame(() => { window.room3dReady = true; $('veil').classList.remove('is-failed'); $('veil').classList.add('is-out'); });
+</script>
+</body>
+</html>
