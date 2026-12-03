@@ -38,6 +38,6 @@ i otwórz <http://localhost:8000>.
 
 ## Do uzupełnienia
 
-- e-mail, telefon, Instagram (obecnie `adres@email.pl` i placeholdery),
+- telefon, Instagram, adres pracowni (w sekcji kontaktu jest tekst zastępczy, link Instagram w stopce prowadzi na `#top`),
 - prawdziwe tytuły obrazów (obecne są robocze),
-- podłączenie formularza kontaktowego (teraz tylko waliduje pola i niczego nie wysyła).
+- klucz Web3Forms: po założeniu skrzynki `kontakt@jagaart.com` wygeneruj klucz na web3forms.com i wpisz go w `W3F_KEY` w [`index.html`](index.html). Do tego czasu formularz waliduje pola i niczego nie wysyła.

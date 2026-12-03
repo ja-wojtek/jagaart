@@ -253,6 +253,8 @@ input:disabled,select:disabled,textarea:disabled{opacity:0.55;cursor:not-allowed
 .btn:disabled{opacity:0.5;cursor:not-allowed}
 .form-note{margin:0;font-size:var(--text-sm);min-height:1.6em;color:var(--color-ok)}
 .form-note[data-state="error"]{color:var(--color-error)}
+.form-legal{margin:0;font-size:var(--text-sm);color:var(--color-muted)}
+.hp{position:absolute;left:-9999px}
 
 /* ── Ft5 statement ── */
 .foot{padding-block:var(--space-4xl) var(--space-xl)}
@@ -458,7 +460,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:0.55;cursor:not-allowed
           <li>obrazie dekoracyjnym lub ilustracji na zamówienie,</li>
           <li>wyjątkowej ozdobie ściany w biurze, restauracji czy kawiarni.</li>
         </ul>
-        <p class="contact__alt"><strong>adres@email.pl</strong>telefon · Instagram · adres pracowni</p>
+        <p class="contact__alt"><strong><a href="mailto:kontakt@jagaart.com">kontakt@jagaart.com</a></strong>telefon · Instagram · adres pracowni</p>
       </div>
       <form id="form" novalidate>
         <div class="field">
@@ -474,7 +476,9 @@ input:disabled,select:disabled,textarea:disabled{opacity:0.55;cursor:not-allowed
         <div class="field"><label for="name">Imię</label><input id="name" name="name" autocomplete="given-name" required></div>
         <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
         <div class="field"><label for="msg">Wiadomość</label><textarea id="msg" name="msg" placeholder="Np. pokój córki, ściana ok. 3 × 2,5 m, uwielbia koty i tęcze"></textarea></div>
+        <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <button class="btn" type="submit">Wyślij wiadomość</button>
+        <p class="form-legal">Dane z formularza posłużą wyłącznie do odpowiedzi na wiadomość. Wysyłkę obsługuje serwis Web3Forms.</p>
         <p class="form-note" id="note" role="status" aria-live="polite"></p>
       </form>
     </div>
@@ -541,15 +545,36 @@ input:disabled,select:disabled,textarea:disabled{opacity:0.55;cursor:not-allowed
   const topic = document.getElementById('topic');
   document.querySelectorAll('[data-topic]').forEach(a => a.addEventListener('click', () => { topic.value = a.dataset.topic; }));
 
-  // form preview — not connected yet
-  const form = document.getElementById('form'), note = document.getElementById('note');
-  form.addEventListener('submit', e => {
+  // form → Web3Forms; the access key is public by design (it only lets you send to the inbox it was issued for)
+  const W3F_KEY = 'WSTAW-KLUCZ-WEB3FORMS';
+  const form = document.getElementById('form'), note = document.getElementById('note'), btn = form.querySelector('button');
+  const say = (text, state = '') => { note.dataset.state = state; note.textContent = text; };
+  form.addEventListener('submit', async e => {
     e.preventDefault();
+    if (btn.disabled) return;
     if (!form.checkValidity()) {
-      note.dataset.state = 'error'; note.textContent = 'Uzupełnij imię i poprawny adres e-mail.';
+      say('Uzupełnij imię i poprawny adres e-mail.', 'error');
       form.querySelector(':invalid')?.focus(); return;
     }
-    note.dataset.state = ''; note.textContent = 'To podgląd strony: formularz nie jest jeszcze podłączony do skrzynki, więc nic nie zostało wysłane.';
+    if (W3F_KEY.startsWith('WSTAW')) { say('Formularz nie jest jeszcze podłączony do skrzynki, więc nic nie zostało wysłane.'); return; }
+    const d = new FormData(form);
+    btn.disabled = true; say('Wysyłam…');
+    try {
+      const r = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: W3F_KEY, from_name: 'Strona Jaga Art',
+          subject: 'Jaga Art: ' + topic.selectedOptions[0].text,
+          name: d.get('name'), email: d.get('email'), message: d.get('msg') || '(bez treści)',
+          botcheck: d.get('botcheck') ? true : '',
+        }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.success) throw new Error(res.message || r.status);
+      form.reset(); say('Dziękuję! Wiadomość wysłana, odezwę się wkrótce.');
+    } catch {
+      say('Nie udało się wysłać. Spróbuj ponownie albo napisz na kontakt@jagaart.com.', 'error');
+    } finally { btn.disabled = false; }
   });
 })();
 </script>
